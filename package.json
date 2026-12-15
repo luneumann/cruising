@@ -1,0 +1,57 @@
+{
+  "name": "cruising",
+  "productName": "Cruising",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persönliche Rollentrainer-App für den Van Rysel D100",
+  "author": "Cruising",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run",
+    "desktop": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --mac dir"
+  },
+  "build": {
+    "appId": "local.cruising.app",
+    "productName": "Cruising",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "mac": {
+      "target": "dir",
+      "category": "public.app-category.healthcare-fitness",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSBluetoothAlwaysUsageDescription": "Cruising verbindet sich per Bluetooth mit deinem Rollentrainer und deinen Sensoren.",
+        "NSBluetoothPeripheralUsageDescription": "Cruising verbindet sich per Bluetooth mit deinem Rollentrainer und deinen Sensoren."
+      }
+    }
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@garmin/fitsdk": "^21.223.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "@types/web-bluetooth": "^0.0.22",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
