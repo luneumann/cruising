@@ -151,7 +151,8 @@ dialog h2 { font-size: 36px; }
 dialog form { display: grid; gap: 18px; }
 dialog label { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 dialog .unit { display: flex; align-items: center; gap: 8px; min-width: 112px; }
-dialog input[type='number'] { width: 80px; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.3); background: var(--ink); color: inherit; user-select: text; }
+dialog input[type='number'] { width: 80px; }
+dialog input[type='number'], dialog select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.3); background: var(--ink); color: inherit; user-select: text; }
 dialog input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent); }
 .picker { display: grid; gap: 18px; }
 .picker:not([open]) { display: none; }

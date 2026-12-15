@@ -1,7 +1,7 @@
 import { Encoder, Profile } from '@garmin/fitsdk'
 import { rideStats, type Ride } from './recorder'
 
-/** Baut eine FIT-Aktivität für Garmin Connect und Strava. Ohne GPS, siehe docs/DECISIONS.md Nr. 6. */
+/** Baut eine FIT-Aktivität für Garmin Connect und Strava. Ohne GPS, siehe docs/DECISIONS.md ADR-006. */
 export function rideToFit(ride: Ride): Uint8Array {
   const { samples, pauses } = ride
   if (!samples.length) throw new Error('Die Fahrt enthält keine Messpunkte.')

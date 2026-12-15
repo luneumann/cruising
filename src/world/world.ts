@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { Pass } from 'three/addons/postprocessing/Pass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Plan } from '../core/programs'
 import { Markers } from './markers'
 import { MOODS, type Mood } from './moods'
 import { Rider } from './rider'
+import { OilPass } from './oil'
 import { InkPass } from './style'
 import { createSea, createSky } from './sky'
 import { groundHeight, Terrain } from './terrain'
@@ -25,6 +26,21 @@ export interface WorldState {
 
 export const CAMERAS = ['Verfolger', 'Nah', 'Seite', 'Weit'] as const
 
+/** Zeichnet die Szene in ein eigenes Ziel. Nur dieses ist kantengeglättet; in den Filterschritten danach kostet das nur Zeit. */
+class ScenePass extends Pass {
+  readonly target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) })
+  constructor(public scene: THREE.Scene, private readonly camera: THREE.Camera) {
+    super()
+    this.needsSwap = false
+  }
+  override setSize(w: number, h: number) { this.target.setSize(w, h) }
+  override render(renderer: THREE.WebGLRenderer) {
+    renderer.setRenderTarget(this.target)
+    renderer.clear()
+    renderer.render(this.scene, this.camera)
+  }
+}
+
 /** Bildausschnitte fürs Teilen: Abstand, Höhe, seitlicher Versatz, Blickpunkt nach vorn */
 const SHOTS = [[4.4, 1.5, -1.7, 2], [8.5, 3.4, -2.6, 6], [-4.2, 1.1, -2.2, -0.5]] as const
 export const SHOT_COUNT = SHOTS.length
@@ -34,7 +50,7 @@ export class World {
   private readonly renderer: THREE.WebGLRenderer
   private readonly camera = new THREE.PerspectiveCamera(52, 1, 0.1, 3000)
   private readonly composer: EffectComposer
-  private readonly renderPass: RenderPass
+  private readonly renderPass: ScenePass
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.6, 0.95)
   private readonly ink = new InkPass()
   private scene = new THREE.Scene()
@@ -52,7 +68,8 @@ export class World {
   private cameraReady = false
   private slowFrames = 0
   cameraIndex = 0
-  private shot: (typeof SHOTS)[number] | null = null
+  private readonly oil = new OilPass()
+  private shot: readonly [number, number, number, number] | null = null
   /** Im Menü kreist die Kamera langsam um den Fahrer. */
   showcase = true
 
@@ -61,11 +78,13 @@ export class World {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     this.renderer.shadowMap.enabled = true
     this.renderer.toneMapping = THREE.NeutralToneMapping
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) })
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
     this.composer = new EffectComposer(this.renderer, target)
-    this.renderPass = new RenderPass(this.scene, this.camera)
+    this.renderPass = new ScenePass(this.scene, this.camera)
     this.composer.addPass(this.renderPass)
+    this.ink.source = this.renderPass.target
     this.composer.addPass(this.ink)
+    this.composer.addPass(this.oil)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
     this.resize()
@@ -150,7 +169,9 @@ export class World {
     const right = new THREE.Vector3(Math.cos(p.heading), 0, Math.sin(p.heading))
     rider.group.position.set(p.x, p.elevation, p.z).addScaledVector(right, LANE)
     rider.group.rotation.set(Math.atan(course.gradeAt(s) / 100), -p.heading, 0, 'YXZ')
-    rider.update(dt, state.speed, state.cadence, p.heading, state.effort)
+    const curve = (course.headingAt(s + 3) - course.headingAt(Math.max(0, s - 3))) / 6
+    rider.update(dt, state.speed, state.cadence, curve, course.gradeAt(s), state.effort, this.boostAmount)
+
 
     this.boostAmount += ((state.boost ? 1 : 0) - this.boostAmount) * Math.min(1, dt * 2.5)
     this.bloom.strength = this.mood.bloom + this.boostAmount * 0.25
@@ -196,9 +217,12 @@ export class World {
         want.y += 1.1
         look.y += 0.95
       } else {
-        const [back, up, side] = name === 'Nah' ? [3.1, 1.75, 0.5] : name === 'Weit' ? [13, 5.4, -1.2] : [6, 2.5, -0.5]
-        want.addScaledVector(forward, -back - this.boostAmount * 1.2).addScaledVector(right, side)
-        want.y += up
+        const [back, up, side] = name === 'Nah' ? [3.1, 1.55, 0.7] : name === 'Weit' ? [13, 5.4, -1.2] : [4.9, 2.0, -0.9]
+        // Die Kamera schwingt in Kurven nach außen und wandert auf Geraden langsam: der Fahrer ist nie nur ein Rücken
+        const bend = Math.max(-1, Math.min(1, (course.headingAt(s + 22) - h) * 2.4))
+        const swing = -bend * back * 0.42 + Math.sin(this.time * 0.13) * back * 0.16
+        want.addScaledVector(forward, -back + this.boostAmount * 0.7).addScaledVector(right, side + swing)
+        want.y += up - this.boostAmount * 0.45
         look.lerp(aheadPoint, 0.75)
         // Etwas nach unten blicken: hebt den Fahrer über die Zahlen am unteren Rand
         look.y += 0.25
@@ -218,14 +242,15 @@ export class World {
     this.camera.fov = 52 + this.boostAmount * 11
     this.camera.updateProjectionMatrix()
     this.camera.lookAt(look)
+    if (!this.shot && !this.showcase) this.camera.rotateZ(this.rider!.roll * 0.3)
   }
 
   /** Foto an einer beliebigen Stelle der Strecke, unabhängig von Fenster und laufender Fahrt. */
-  capture(state: WorldState, width: number, height: number, shot: number): HTMLCanvasElement {
+  capture(state: WorldState, width: number, height: number, shot: number | readonly [number, number, number, number]): HTMLCanvasElement {
     const ratio = this.renderer.getPixelRatio()
     this.renderer.setPixelRatio(1)
     this.resize(width, height)
-    this.shot = SHOTS[shot % SHOTS.length]
+    this.shot = typeof shot === 'number' ? SHOTS[shot % SHOTS.length] : shot
     this.cameraReady = false
     this.terrain?.update(state.distance, true)
     this.render(state, 0)

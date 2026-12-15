@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { Course } from '../core/course'
 import { fbm, noise2, rng } from '../core/random'
 import type { Mood } from './moods'
-import { painted } from './style'
+import { REPEAT } from './brush'
+import { painted, unlit } from './style'
 
 export const CHUNK = 100
 const ROW = 5
@@ -69,8 +70,8 @@ export class Terrain {
   private readonly foliage: THREE.Color[]
 
   constructor(private readonly course: Course, private readonly mood: Mood) {
-    this.roadMaterial = painted({ color: mood.road.asphalt })
-    this.lineMaterial = new THREE.MeshBasicMaterial({ color: mood.road.line })
+    this.roadMaterial = painted({ color: mood.road.asphalt, flow: true })
+    this.lineMaterial = unlit(mood.road.line)
     const c = (hex: string) => new THREE.Color(hex)
     this.colors = {
       a: c(mood.ground.a), b: c(mood.ground.b), rock: c(mood.ground.rock), verge: c(mood.ground.verge), snow: c('#eef3f7'),
@@ -121,7 +122,8 @@ export class Terrain {
 
     const ribbon = (from: number, to: number, lift: number, sFrom = s0, sTo = s0 + CHUNK) => {
       const rows = Math.max(1, Math.round((sTo - sFrom) / ROW))
-      const pos: number[] = [], normal: number[] = [], idx: number[] = []
+      const pos: number[] = [], normal: number[] = [], flow: number[] = [], idx: number[] = []
+      const along = sFrom % REPEAT
       for (let r = 0; r <= rows; r++) {
         const s = sFrom + ((sTo - sFrom) * r) / rows
         // Quer zur x-Achse statt zur Straße: gleiche Reihen wie das Gelände, darum keine Lücken
@@ -131,12 +133,14 @@ export class Terrain {
           const p = local(s, o * stretch, y)
           pos.push(p.x, p.y, p.z)
           normal.push(0, 1, 0)
+          flow.push(along + s - sFrom, o)
         }
         if (r < rows) { const b = r * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2) }
       }
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
       g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+      g.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2))
       g.setIndex(idx)
       return g
     }
@@ -153,7 +157,7 @@ export class Terrain {
 
   private groundGeometry(s0: number, local: (s: number, o: number, y: number) => THREE.Vector3) {
     const { course, mood } = this
-    const rows = CHUNK / ROW
+    const rows = CHUNK / ROW, origin = course.elevationAt(s0)
     const grid: THREE.Vector3[][] = []
     for (let r = 0; r <= rows; r++) {
       const s = s0 + r * ROW
@@ -166,31 +170,38 @@ export class Terrain {
         return a.lerp(b, (s - key) / FAR_ROW)
       }))
     }
-    const pos: number[] = [], col: number[] = [], nor: number[] = []
-    const ab = new THREE.Vector3(), ac = new THREE.Vector3(), color = new THREE.Color()
-    const baseY = course.elevationAt(s0)
-    const face = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, o: number, s: number) => {
-      const n = ab.subVectors(b, a).cross(ac.subVectors(c, a)).normalize()
-      this.faceColor(color, s, o, n.y, (a.y + b.y + c.y) / 3 + baseY)
-      for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); col.push(color.r, color.g, color.b); nor.push(n.x, n.y, n.z) }
+    // Farbe und Neigung je Punkt statt je Dreieck: keine sichtbaren Facetten. Randreihen kommen aus der Höhenfunktion,
+    // damit Nachbarstücke nahtlos anschließen
+    const pos: number[] = [], col: number[] = [], nor: number[] = [], idx: number[] = []
+    const color = new THREE.Color(), normal = new THREE.Vector3(), across = new THREE.Vector3(), forth = new THREE.Vector3()
+    const wide = COLUMNS.length
+    const point = (r: number, k: number) => {
+      if (r >= 0 && r <= rows) return grid[r][k]
+      const s = Math.max(0, s0 + r * ROW), o = COLUMNS[k]
+      return local(s, o, groundHeight(course, mood, s, o))
     }
-    for (let r = 0; r < rows; r++) {
-      for (let k = 0; k < COLUMNS.length - 1; k++) {
-        const o = (COLUMNS[k] + COLUMNS[k + 1]) / 2, s = s0 + (r + 0.5) * ROW
-        const [a, b, c, d] = [grid[r][k], grid[r][k + 1], grid[r + 1][k], grid[r + 1][k + 1]]
-        // Diagonale abwechseln, sonst entstehen Streifen
-        if ((r + k) % 2) { face(a, b, c, o, s); face(b, d, c, o, s) }
-        else { face(a, b, d, o, s); face(a, d, c, o, s) }
-      }
+    for (let r = 0; r <= rows; r++) for (let k = 0; k < wide; k++) {
+      const v = grid[r][k], s = s0 + r * ROW
+      across.subVectors(point(r, Math.min(wide - 1, k + 1)), point(r, Math.max(0, k - 1)))
+      forth.subVectors(point(r + 1, k), point(r - 1, k))
+      normal.crossVectors(across, forth).normalize()
+      if (normal.y < 0) normal.negate()
+      this.groundColor(color, s, COLUMNS[k], normal.y, v.y + origin)
+      pos.push(v.x, v.y, v.z); nor.push(normal.x, normal.y, normal.z); col.push(color.r, color.g, color.b)
+      if (r === rows || k === wide - 1) continue
+      const a = r * wide + k, b = a + 1, c = a + wide, d = c + 1
+      if ((r + k) % 2) idx.push(a, b, c, b, d, c)
+      else idx.push(a, b, d, a, d, c)
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    g.setIndex(idx)
     return g
   }
 
-  private faceColor(out: THREE.Color, s: number, o: number, flatness: number, height: number) {
+  private groundColor(out: THREE.Color, s: number, o: number, flatness: number, height: number) {
     const { colors, mood, course } = this
     if (Math.abs(o) < 8) {
       out.copy(colors.verge)
@@ -326,8 +337,29 @@ function conifer(width: number) {
   }
   return merge(parts)
 }
-const blob = (r: number, x: number, y: number, z: number, sy = 1) =>
-  paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), (h) => white.clone().multiplyScalar(0.82 + 0.1 * (h - y + r) / r))
+/** Laubballen: weich schattiert und leicht verbeult, damit kein Vieleck zu sehen ist */
+const blob = (r: number, x: number, y: number, z: number, sy = 1) => {
+  const g = new THREE.IcosahedronGeometry(1, 2)
+  g.deleteAttribute('uv')
+  const p = g.getAttribute('position'), v = new THREE.Vector3(), color = new Float32Array(p.count * 3)
+  const lump = (d: THREE.Vector3) => 1 + 0.1 * Math.sin(d.x * 5 + x * 3) * Math.sin(d.y * 4 + r * 7) + 0.07 * Math.sin(d.z * 8 + d.x * 6)
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize()
+    color.fill(0.82 + 0.1 * (v.y + 1), i * 3, i * 3 + 3)
+    v.multiplyScalar(r * lump(v))
+    p.setXYZ(i, v.x + x, v.y * sy + y, v.z + z)
+  }
+  // Kugelnormalen, flach gedrückt wie die Form
+  const n = g.getAttribute('normal')
+  for (let i = 0; i < n.count; i++) {
+    v.fromBufferAttribute(n, i)
+    v.y /= sy
+    v.normalize()
+    n.setXYZ(i, v.x, v.y, v.z)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3))
+  return g
+}
 const broadleaf = () => merge([trunk(2.4, 0.28), blob(2, 0, 4.2, 0, 0.95), blob(1.4, 1.3, 3.7, 0.4), blob(1.3, -1.1, 3.9, -0.6)])
 const poplar = () => merge([trunk(1.6, 0.22), blob(1.15, 0, 5.4, 0, 3.6)])
 const pine = () => merge([trunk(4.6, 0.24), blob(2.3, 0, 5.4, 0, 0.42), blob(1.5, 1.2, 4.7, 0.5, 0.4)])

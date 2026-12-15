@@ -19,9 +19,10 @@ export interface Mood {
   exposure: number
   /** Akzentfarbe von Oberfläche, Rad und Leuchtstreifen */
   accent: string
-  /** Tuschefarbe, Tönung von Schatten und Licht, Stärke des Druckrasters (0..1) */
-  ink: { line: string; shadow: string; light: string; dots: number }
-  rider: { jersey: string; rim: string }
+  /** Konturfarbe, Tönung von Schatten und Licht */
+  ink: { line: string; shadow: string; light: string }
+  /** Trikot, Rahmen (auch Brustband) und Lichtsaum */
+  rider: { jersey: string; bike: string; rim: string }
 }
 
 export const MOODS: Record<MoodId, Mood> = {
@@ -36,8 +37,8 @@ export const MOODS: Record<MoodId, Mood> = {
     ground: { a: '#b58a3c', b: '#6f8a56', rock: '#d07a50', verge: '#cf9b62' },
     foliage: ['#3f9484', '#6a9c5e', '#3a7c90'],
     terrain: 'coast', treesPerChunk: 12, stars: 0, bloom: 0.24, exposure: 1.0, accent: '#ffb347',
-    ink: { line: '#2a1638', shadow: '#4a2a7a', light: '#ffe6c8', dots: 0 },
-    rider: { jersey: '#f4ead8', rim: '#ff9a4d' },
+    ink: { line: '#2a1638', shadow: '#4a2a7a', light: '#ffe6c8' },
+    rider: { jersey: '#f4ead8', bike: '#d2493a', rim: '#ff9a4d' },
   },
   // Klarer Vormittag: Türkis gegen Gelbgrün
   meadow: {
@@ -50,8 +51,8 @@ export const MOODS: Record<MoodId, Mood> = {
     ground: { a: '#7fb53a', b: '#dcc443', rock: '#b08552', verge: '#a9b04c' },
     foliage: ['#3aa258', '#7cbc40', '#2a8a72', '#c8bc40'],
     terrain: 'rolling', treesPerChunk: 20, stars: 0, bloom: 0.12, exposure: 0.95, accent: '#ffe23f',
-    ink: { line: '#15304a', shadow: '#1f4a86', light: '#fffbe0', dots: 0 },
-    rider: { jersey: '#fbf7ea', rim: '#fff3a6' },
+    ink: { line: '#15304a', shadow: '#1f4a86', light: '#fffbe0' },
+    rider: { jersey: '#f7f3ea', bike: '#2b6fd0', rim: '#fff3a6' },
   },
   // Dünne Höhenluft: kaltes Blau, warmes Streiflicht
   alpine: {
@@ -64,8 +65,8 @@ export const MOODS: Record<MoodId, Mood> = {
     ground: { a: '#4f8052', b: '#8a9448', rock: '#8c86a0', verge: '#938a7c' },
     foliage: ['#1f5450', '#2f6650', '#1c3f54'],
     terrain: 'alpine', treesPerChunk: 34, stars: 0, bloom: 0.14, exposure: 1.02, accent: '#8fdcff',
-    ink: { line: '#1a2050', shadow: '#33419a', light: '#fff0e0', dots: 0 },
-    rider: { jersey: '#f3f1f4', rim: '#ffd9a8' },
+    ink: { line: '#1a2050', shadow: '#33419a', light: '#fff0e0' },
+    rider: { jersey: '#e8563f', bike: '#f2f2f6', rim: '#ffd9a8' },
   },
   // Neon: Violett und Magenta, Gelb als Signal
   night: {
@@ -78,7 +79,7 @@ export const MOODS: Record<MoodId, Mood> = {
     ground: { a: '#3a2a80', b: '#532a86', rock: '#6a3a98', verge: '#463088' },
     foliage: ['#1f3f7a', '#3a2a86', '#1a5a7c'],
     terrain: 'plain', treesPerChunk: 24, stars: 1, bloom: 0.5, exposure: 1.1, accent: '#f6f13a',
-    ink: { line: '#0a0420', shadow: '#3a1a9a', light: '#ffe9f6', dots: 1 },
-    rider: { jersey: '#2c2550', rim: '#39e6ff' },
+    ink: { line: '#0a0420', shadow: '#3a1a9a', light: '#ffe9f6' },
+    rider: { jersey: '#8a78e6', bike: '#37c4e0', rim: '#39e6ff' },
   },
 }

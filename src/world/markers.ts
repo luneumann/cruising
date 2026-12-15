@@ -95,10 +95,7 @@ function kmStone(km: number, gradeAhead: number) {
   const group = new THREE.Group()
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1, 0.28), stone)
   body.position.y = 0.45
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.28, 20, 1, false, 0, Math.PI), painted({ color: '#e2b73b' }))
-  cap.rotation.set(Math.PI / 2, 0, 0)
-  cap.rotation.order = 'XYZ'
-  cap.rotation.z = Math.PI / 2
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.28, 20, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), painted({ color: '#e2b73b' }))
   cap.position.y = 0.95
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1), painted({ map: texture }))
   face.position.set(0, 0.45, 0.145)
