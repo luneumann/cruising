@@ -13,7 +13,7 @@ Baugleich mit dem Magene T110. Stand Dezember 2026, aus Tests und Herstellerseit
 | Trittfrequenz | unbrauchbar, meldet fast konstant ~30 | wird ignoriert; eigener Sensor möglich |
 | Trägheit | Leistung kommt 1×/s, Nachlauf 5–10 s nach Pedalstopp | Spielregeln rechnen mit 3-s-Mittel |
 | Kalibrierung | alle 2 Wochen nach 10 min Einrollen | geht nur in der App OneLap Fit |
-| Zwift Cog | **hat der Nutzer.** Ein einzelnes Ritzel, virtuelles Schalten nur über Zwift-Protokoll | ↑/↓ ändert den Widerstand, siehe DECISIONS Nr. 9 |
+| Zwift Cog | **hat der Nutzer.** Ein einzelnes Ritzel, virtuelles Schalten nur über Zwift-Protokoll | ↑/↓ ändert den Widerstand, siehe [ADR-009](DECISIONS.md) |
 
 ## FTMS in Kürze
 
